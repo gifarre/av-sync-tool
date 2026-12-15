@@ -369,9 +369,9 @@
     const hostVolumeSlider = document.getElementById('host-volume-slider');
 
     const LOCAL_TEST_LIMIT_MS = 10000;
-    const PRESENCE_MIN_MS = 20000;
-    const PRESENCE_MAX_MS = 30000;
-    const PRESENCE_GRACE_MS = 10000;
+    const PRESENCE_MIN_MS = 40000;
+    const PRESENCE_MAX_MS = 50000;
+    const PRESENCE_GRACE_MS = 15000;
 
     let hostMonitorOn = false;
 
@@ -590,7 +590,7 @@
           'data-tooltip',
           patientState.sameBrowser
             ? 'Tek bilgisayarda en fazla 10 saniyelik ön izleme başlatır. Kesintisiz oturum için bağlantıyı farklı bir cihazda açın.'
-            : 'Görsel ve işitsel akışı başlatır. Uzun turlarda 20–30 sn aralıklarla yönetici aktivite onayı sorulur.'
+            : 'Görsel ve işitsel akışı başlatır. Uzun turlarda 40–50 sn aralıklarla yönetici aktivite onayı sorulur.'
         );
         if (transportHintEl) {
           transportHintEl.innerHTML = patientState.sameBrowser
@@ -1079,7 +1079,7 @@
           }
         }
 
-        // Guardrail 2: Random 20–30s "Buradayım" host presence check on remote sessions
+        // Guardrail 2: Random 40–50s "Buradayım" host presence check on remote sessions
         if (state.status === 'running' && !patientState.sameBrowser) {
           if (!presencePromptActive && runElapsedMs >= nextPresenceAtMs) {
             presencePromptActive = true;

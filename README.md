@@ -13,7 +13,7 @@ Bu proje, hiçbir sunucu kurulumu veya ücretli abonelik gerektirmeden doğrudan
 - **Kontrolsüz Tek Başına Kullanımı Önleyen Korumalar:**
   - *Katılımcı Bağlantısı Zorunluluğu:* Oturuma bir katılımcı bağlanmadan **Başlat** butonu kilitlidir.
   - *10 Saniye Yerel Test Sınırı:* Aynı tarayıcıda açılan tek bilgisayarlık test sekmeleri her başlatmada 10 saniye sonunda otomatik durur.
-  - *Rastgele Yönetici Aktivite Onayı ("Buradayım"):* Uzaktan yapılan uzun turlarda yönetici ekranında 20–30 saniyede bir rastgele **"Buradayım · Devam Et"** onayı istenir; 10 saniye içinde onaylanmazsa akış yumuşakça durur.
+  - *Rastgele Yönetici Aktivite Onayı ("Buradayım"):* Uzaktan yapılan uzun turlarda yönetici ekranında 40–50 saniyede bir rastgele **"Buradayım · Devam Et"** onayı istenir; 15 saniye içinde onaylanmazsa akış yumuşakça durur.
 - **Tarayıcı İçi Stereo Ses Sentezleyici (Web Audio API):**
   - *Sürekli Stereo Geçiş* (sol ↔ sağ kesintisiz harmonik akış)
   - *Kenar Vuruşu (Harmonik)*
