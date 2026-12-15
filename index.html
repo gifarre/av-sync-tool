@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Çift Yönlü Görsel ve Stereo Ses Paneli</title>
+  <meta
+    name="description"
+    content="Tarayıcı üzerinden ücretsiz, gizlilik odaklı, gerçek zamanlı çift yönlü görsel ve stereo ses senkronizasyon aracı. Kişisel açık kaynaklı proje."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1117'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%2322c55e'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="./styles.css?v=20261215j" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="./icon.svg" type="image/svg+xml" />
+<meta name="theme-color" content="#0b1020" />
+</head>
+<body>
+  <!-- ==========================================
+       YÖNETİCİ KONTROL PANELİ (#host-view)
+       ========================================== -->
+  <div id="host-view" class="host-view hidden">
+    <div class="console-shell">
+      <header class="console-header">
+        <div class="header-top-row">
+          <div class="brand-group">
+            <h1>Çift Yönlü Görsel ve Stereo Ses Paneli</h1>
+            <p class="brand-subtitle">
+              Yönetici kontrolünde, katılımcı ekranıyla şifreli ve eşzamanlı görsel + stereo ses senkronizasyonu
+            </p>
+          </div>
+
+          <div
+            id="patient-status-badge"
+            class="status-badge"
+            data-state="waiting"
+            tabindex="0"
+            data-tooltip="Katılımcının davet bağlantısını açıp açmadığını ve kulaklık sesini etkinleştirip etkinleştirmediğini anlık gösterir."
+          >
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="patient-status-text">Katılımcı Bekleniyor</span>
+          </div>
+          <div id="network-status" class="net-status" data-state="pending" role="status" aria-live="polite">
+            <span id="network-status-text">Sinyal sunucusuna bağlanılıyor…</span>
+            <button id="network-retry-btn" type="button" class="btn btn-bar-compact hidden">Tekrar Dene</button>
+          </div>
+        </div>
+
+        <div class="invite-bar">
+          <div
+            class="invite-link-preview"
+            tabindex="0"
+            data-tooltip="Bu oturuma özel rastgele oluşturulmuş güvenli davet bağlantısıdır. Kayıt tutulmaz; sekme kapandığında bağlantı geçersiz olur."
+          >
+            <span class="invite-label">Katılımcı Linki</span>
+            <span id="invite-url-preview" class="invite-url-text">Hazırlanıyor...</span>
+          </div>
+
+          <div class="invite-actions">
+            <button
+              id="copy-invite-btn"
+              type="button"
+              class="btn btn-primary"
+              data-tooltip="Bu bağlantıyı kopyalayıp katılımcıya mesaj (WhatsApp, Zoom sohbeti vb.) ile gönderin. Bağlantı tek bir katılımcı bağlandığında otomatik kilitlenir."
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span id="copy-invite-label">Davet Bağlantısını Kopyala</span>
+            </button>
+
+            
+
+            <button
+              id="new-session-btn"
+              type="button"
+              class="btn btn-ghost"
+              data-tooltip="Mevcut oturumu sonlandırır ve bir sonraki kullanım için tamamen yeni, sıfır bir davet bağlantısı üretir. Eski link artık çalışmaz."
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+              Yeni Oturum
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="console-main">
+        <!-- Canlı Ön İzleme Sahnesi ve Başlat/Durdur -->
+        <section class="stage-card" aria-label="Canlı ön izleme ve kontrol">
+          <div class="mini-stage-wrapper">
+            <canvas id="host-preview-canvas"></canvas>
+            <canvas id="host-live-canvas" class="hidden"></canvas>
+            <span id="dual-preview-label" class="stage-dual-label hidden">Katılımcıya Görünen</span>
+
+            <div class="stage-overlay-tl">
+              <span
+                id="stage-live-pill"
+                class="stage-label-pill"
+                tabindex="0"
+                data-tooltip="Bu alan, katılımcının kendi ekranında gördüğü ışık hareketinin anlık ve birebir senkronize küçük ön izlemesidir."
+              >
+                Canlı Ön İzleme
+              </span>
+              <span
+                id="local-test-badge"
+                class="stage-label-pill stage-test-pill hidden"
+                tabindex="0"
+                data-tooltip="Aynı tarayıcıda yapılan yerel ön izleme her başlatmada 10 saniye ile sınırlıdır. Uzaktan bağlanan katılımcılarda bu sınır uygulanmaz."
+              >
+                Yerel Test Modu · 10 sn Sınırı
+              </span>
+              <span id="preview-badge" class="stage-label-pill stage-test-pill hidden">
+                Önizleme · katılımcıya gönderilmedi
+              </span>
+            </div>
+
+            <div class="stage-overlay-tr">
+              <div
+                class="telemetry-readout tabular-nums"
+                tabindex="0"
+                data-tooltip="Geçiş: Işığın her bir sağ veya sol kenara ulaşması (1 tek yönlü gidiş). Süre: Aktif çalışmanın toplam süresi."
+              >
+                <div class="telemetry-metric">
+                  <span class="metric-title">Geçiş:</span>
+                  <span id="pass-count-value" class="metric-value">0</span>
+                </div>
+                <div class="telemetry-metric">
+                  <span class="metric-title">Süre:</span>
+                  <span id="set-timer-value" class="metric-value">00:00</span>
+                </div>
+              </div>
+
+              <button
+                id="reset-counter-btn"
+                type="button"
+                class="btn-reset-mini"
+                data-tooltip="Yeni bir tura başlamadan önce geçiş sayacını ve süreyi sıfırlar."
+              >
+                Sıfırla
+              </button>
+            </div>
+          </div>
+
+          <div class="stage-transport-bar">
+            <button
+              id="start-stop-btn"
+              type="button"
+              class="btn-transport"
+              data-running="false"
+              data-locked="true"
+              aria-disabled="true"
+              data-tooltip="Tek başına kontrolsüz kullanımı önlemek için akış yalnızca bir katılımcı oturuma bağlandığında başlatılabilir."
+            >
+              <span id="start-stop-icon" aria-hidden="true">🔒</span>
+              <span id="start-stop-label">Katılımcı Bağlantısı Bekleniyor</span>
+            </button>
+
+            <button
+              id="preview-toggle-btn"
+              type="button"
+              class="btn preview-toggle"
+              aria-pressed="false"
+              data-tooltip="Ayarları yalnızca kendi ekranınızda dener; katılımcı etkilenmez. Beğenirseniz 'Katılımcıya Uygula' ile yumuşak geçişle gönderirsiniz."
+            >
+              Ayarları Önizle
+            </button>
+
+            <span id="transport-hint" class="transport-hint">
+              Başlatmak için önce katılımcı bağlantısını paylaşın · Ayarları denemek için &quot;Ayarları Önizle&quot;
+            </span>
+          </div>
+
+          <div class="apply-mode-row" role="radiogroup" aria-label="Ayar değişince">
+            <span class="apply-mode-label">Ayar değişince:</span>
+            <div class="apply-mode-seg">
+              <button id="apply-mode-preview" type="button" role="radio" aria-checked="true" class="seg-btn active" data-tooltip="Oturum oynarken bir ayar değiştirirseniz önce önizlenir; 'Katılımcıya Uygula' diyene kadar katılımcı etkilenmez.">Önce önizle</button>
+              <button id="apply-mode-instant" type="button" role="radio" aria-checked="false" class="seg-btn" data-tooltip="Değişiklikler anında katılımcıya gider (yumuşak geçişle). Önizleme adımı atlanır.">Hemen uygula</button>
+            </div>
+          </div>
+
+          <div id="presence-check-bar" class="presence-check-bar hidden" role="alert">
+            <span class="presence-check-text">
+              Yönetici aktivite onayı: Devam etmek için onaylayın
+            </span>
+            <button
+              id="still-here-btn"
+              type="button"
+              class="btn btn-warning tabular-nums"
+              data-tooltip="Oturumun aktif yönetici gözetiminde sürdüğünü doğrulamak için 20–30 saniyede bir rastgele sorulur. Süre dolmadan basılmazsa akış yumuşakça durur."
+            >
+              Buradayım · Devam Et (<span id="presence-countdown">10</span> sn)
+            </button>
+          </div>
+
+          <div id="preview-bar" class="preview-bar hidden" role="status">
+            <span id="preview-bar-text" class="preview-bar-text">Önizleme: ayarlar yalnızca sizde, en fazla 10 sn çalışır</span>
+            
+            <button id="preview-apply-btn" type="button" class="btn btn-primary">Katılımcıya Uygula</button>
+            <button id="preview-cancel-btn" type="button" class="btn btn-ghost">Vazgeç</button>
+          </div>
+
+          <div id="guardrail-notice" class="guardrail-notice hidden" role="status"></div>
+        </section>
+
+        <!-- İki Sütunlu Kontrol Paneli -->
+        <div class="controls-grid">
+          <!-- SOL SÜTUN: Hareket & Görsel Ayarlar -->
+          <div class="controls-column">
+            <section class="panel-card" aria-label="Hareket ve süre ayarları">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <h2>Hareket ve Tur Ayarları</h2>
+                  <span
+                    class="help-badge"
+                    tabindex="0"
+                    data-tooltip="Işığın sağa-sola gidiş hızını ve akışın belirli bir geçiş sayısında otomatik olarak durup durmayacağını buradan yönetebilirsiniz."
+                  >
+                    ?
+                  </span>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <div class="control-row-header">
+                  <label class="control-label" for="speed-slider">
+                    Hareket Hızı
+                    <span
+                      class="help-badge"
+                      tabindex="0"
+                      data-tooltip="Işığın saniyede kaç kez sağdan sola veya soldan sağa geçeceğini belirler."
+                    >
+                      ?
+                    </span>
+                  </label>
+                  <span id="speed-value" class="control-value-pill tabular-nums">1.2 geçiş/sn</span>
+                </div>
+
+                <input
+                  id="speed-slider"
+                  type="range"
+                  class="studio-slider"
+                  min="0.4"
+                  max="2.8"
+                  step="0.1"
+                  value="1.2"
+                  data-tooltip="Sürgüyü kaydırarak akış sırasında bile hızı kesintisiz ve sarsıntısız şekilde değiştirebilirsiniz."
+                />
+
+                <div class="pill-group" role="group" aria-label="Hızlı hız seçimleri">
+                  <button
+                    id="speed-preset-slow"
+                    type="button"
+                    class="pill-btn"
+                    data-speed="0.7"
+                    data-tooltip="0.7 geçiş/sn: Yavaş ve sakin hareket temposu."
+                  >
+                    Yavaş
+                  </button>
+                  <button
+                    id="speed-preset-mid"
+                    type="button"
+                    class="pill-btn active"
+                    data-speed="1.2"
+                    data-tooltip="1.2 geçiş/sn: Dengeli ve standart hareket temposu."
+                  >
+                    Orta
+                  </button>
+                  <button
+                    id="speed-preset-fast"
+                    type="button"
+                    class="pill-btn"
+                    data-speed="1.9"
+                    data-tooltip="1.9 geçiş/sn: Daha hızlı hareket temposu."
+                  >
+                    Hızlı
+                  </button>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <div class="control-row-header">
+                  <span class="control-label">
+                    Otomatik Durdurma
+                    <span
+                      class="help-badge"
+                      tabindex="0"
+                      data-tooltip="Seçtiğiniz geçiş sayısına ulaşıldığında ışığın otomatik olarak merkeze dönüp durmasını sağlar. İsterseniz Sürekli seçip kendiniz durdurabilirsiniz."
+                    >
+                      ?
+                    </span>
+                  </span>
+                </div>
+
+                <div id="autostop-group" class="pill-group tabular-nums" role="group" aria-label="Otomatik durdurma">
+                  <button
+                    id="autostop-0"
+                    type="button"
+                    class="pill-btn active"
+                    data-passes="0"
+                    data-tooltip="Otomatik durdurma kapalı; siz Durdur'a basana kadar devam eder."
+                  >
+                    Sürekli / Manuel
+                  </button>
+                  <button
+                    id="autostop-20"
+                    type="button"
+                    class="pill-btn"
+                    data-passes="20"
+                    data-tooltip="20 geçiş tamamlandığında yumuşakça merkezde durur."
+                  >
+                    20 Geçiş
+                  </button>
+                  <button
+                    id="autostop-24"
+                    type="button"
+                    class="pill-btn"
+                    data-passes="24"
+                    data-tooltip="24 geçiş tamamlandığında otomatik durur."
+                  >
+                    24 Geçiş
+                  </button>
+                  <button
+                    id="autostop-30"
+                    type="button"
+                    class="pill-btn"
+                    data-passes="30"
+                    data-tooltip="30 geçiş tamamlandığında otomatik durur."
+                  >
+                    30 Geçiş
+                  </button>
+                  <button
+                    id="autostop-40"
+                    type="button"
+                    class="pill-btn"
+                    data-passes="40"
+                    data-tooltip="40 geçiş tamamlandığında otomatik durur."
+                  >
+                    40 Geçiş
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel-card" aria-label="Görsel ayarları">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <h2>Görsel Ayarları</h2>
+                  <span
+                    class="help-badge"
+                    tabindex="0"
+                    data-tooltip="Katılımcının ekranda takip edeceği şekli ve göz yormayan renk tonunu seçin. Değişiklikler anında katılımcı ekranına yansır."
+                  >
+                    ?
+                  </span>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <span class="control-label">
+                  Hareket Eden Şekil
+                  <span
+                    class="help-badge"
+                    tabindex="0"
+                    data-tooltip="Yatayda sarkaç gibi akıcı hareket eden parlak bir küre veya dikey bir ışık çizgisi arasında seçim yapabilirsiniz."
+                  >
+                    ?
+                  </span>
+                </span>
+
+                <div class="segmented-pair" role="group" aria-label="Görsel şekil seçimi">
+                  <button
+                    id="shape-orb-btn"
+                    type="button"
+                    class="pill-btn active"
+                    data-shape="orb"
+                    data-tooltip="Yumuşak parıltılı yuvarlak ışık küresi."
+                  >
+                    ● Işıklı Küre
+                  </button>
+                  <button
+                    id="shape-line-btn"
+                    type="button"
+                    class="pill-btn"
+                    data-shape="line"
+                    data-tooltip="Yatayda akıcı kayan dikey ışık çizgisi (|)."
+                  >
+                    | Dikey Çizgi
+                  </button>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <span class="control-label">
+                  Renk Seçimi
+                  <span
+                    class="help-badge"
+                    tabindex="0"
+                    data-tooltip="Koyu arka planda gözü yormayan rahat bir renk tonu seçin."
+                  >
+                    ?
+                  </span>
+                </span>
+
+                <div id="color-swatches" class="color-swatch-row" role="group" aria-label="Renk seçenekleri">
+                  <button
+                    id="color-emerald"
+                    type="button"
+                    class="swatch-btn active"
+                    style="--swatch-color: #22c55e"
+                    data-color="#22c55e"
+                    aria-label="Zümrüt Yeşili"
+                    data-tooltip="Zümrüt Yeşili: Sakinleştirici koyu arka plan uyumlu yeşil ton."
+                  ></button>
+                  <button
+                    id="color-cyan"
+                    type="button"
+                    class="swatch-btn"
+                    style="--swatch-color: #38bdf8"
+                    data-color="#38bdf8"
+                    aria-label="Buz Mavisi"
+                    data-tooltip="Buz Mavisi: Ferah ve serin açık mavi ton."
+                  ></button>
+                  <button
+                    id="color-amber"
+                    type="button"
+                    class="swatch-btn"
+                    style="--swatch-color: #f59e0b"
+                    data-color="#f59e0b"
+                    aria-label="Sıcak Kehribar"
+                    data-tooltip="Sıcak Kehribar: Mavi ışığa hassas gözler için yumuşak sıcak ton."
+                  ></button>
+                  <button
+                    id="color-coral"
+                    type="button"
+                    class="swatch-btn"
+                    style="--swatch-color: #fb7185"
+                    data-color="#fb7185"
+                    aria-label="Yumuşak Mercan"
+                    data-tooltip="Yumuşak Mercan: Sıcak ve nazik gül/mercan tonu."
+                  ></button>
+                  <button
+                    id="color-ivory"
+                    type="button"
+                    class="swatch-btn"
+                    style="--swatch-color: #f8fafc"
+                    data-color="#f8fafc"
+                    aria-label="Fildişi Beyaz"
+                    data-tooltip="Fildişi Beyaz: En yüksek kontrastla takip kolaylığı sağlayan net beyaz."
+                  ></button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- SAĞ SÜTUN: Stereo Ses, Frekans ve Yönetici Ön İzleme -->
+          <div class="controls-column">
+            <section class="panel-card" aria-label="Stereo ses ve frekans ayarları">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <h2>Stereo Ses ve Frekans</h2>
+                  <span
+                    class="help-badge"
+                    tabindex="0"
+                    data-tooltip="Katılımcının kulaklığında sol ve sağ kanal arasında gezinen stereo sesi seçin. Katılımcı ses yüksekliğini kendi ekranından dilediği gibi ayarlar."
+                  >
+                    ?
+                  </span>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <span class="control-label">
+                  Ses Türü
+                  <span
+                    class="help-badge"
+                    tabindex="0"
+                    data-tooltip="Sürekli akışkan ton, kenarlarda vuran harmonik zil, yumuşak tık veya ahşap tik-tak sesleri arasında anlık geçiş yapabilirsiniz."
+                  >
+                    ?
+                  </span>
+                </span>
+
+                <div class="sound-mode-list" role="group" aria-label="Ses türü seçenekleri">
+                  <button
+                    id="sound-mode-sweep"
+                    type="button"
+                    class="sound-mode-btn active"
+                    data-sound-mode="sweep"
+                    data-tooltip="Işık hareket ettikçe sol kulaktan sağ kulağa kesintisiz kayan sıcak harmonik ton."
+                  >
+                    <span class="sound-mode-name">Sürekli Stereo Geçiş</span>
+                    <span class="sound-mode-desc">Sol ↔ Sağ kesintisiz harmonik akış</span>
+                  </button>
+
+                  <button
+                    id="sound-mode-pulse"
+                    type="button"
+                    class="sound-mode-btn"
+                    data-sound-mode="pulse"
+                    data-tooltip="Işık en sola geldiğinde sol kulakta, en sağa geldiğinde sağ kulakta yumuşakça çalan harmonik ton."
+                  >
+                    <span class="sound-mode-name">Kenar Vuruşu (Harmonik)</span>
+                    <span class="sound-mode-desc">Sağ ve sol kenarlarda yumuşak ton</span>
+                  </button>
+
+                  <button
+                    id="sound-mode-click"
+                    type="button"
+                    class="sound-mode-btn"
+                    data-sound-mode="click"
+                    data-tooltip="Işık her kenara ulaştığında kulakta net ama rahatsız etmeyen kısa bir tıklama sesi verir."
+                  >
+                    <span class="sound-mode-name">Yumuşak Tık</span>
+                    <span class="sound-mode-desc">Kenarlarda kısa, sade tıklama sesi</span>
+                  </button>
+
+                  <button
+                    id="sound-mode-ticktock"
+                    type="button"
+                    class="sound-mode-btn"
+                    data-sound-mode="ticktock"
+                    data-tooltip="Sarkaç saat gibi bir tarafta ince 'tik', diğer tarafta hafifçe daha kalın 'tak' ahşap vuruş sesi verir."
+                  >
+                    <span class="sound-mode-name">Ahşap Tik-Tak</span>
+                    <span class="sound-mode-desc">Çift tonlu doğal metronom vuruşu</span>
+                  </button>
+
+                  <button
+                    id="sound-mode-silent"
+                    type="button"
+                    class="sound-mode-btn"
+                    data-sound-mode="silent"
+                    data-tooltip="Tüm sesleri kapatır; katılımcı yalnızca ekrandaki görsel hareketi takip eder."
+                  >
+                    <span class="sound-mode-name">Sessiz (Sadece Görsel)</span>
+                    <span class="sound-mode-desc">Ses olmadan yalnızca görsel akış</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Koşullu Hz Seçimi (Sürekli Geçiş & Kenar Vuruşu için) -->
+              <div id="hz-control-block" class="control-block">
+                <div class="control-row-header">
+                  <span class="control-label">
+                    Harmonik Frekans (Hz)
+                    <span
+                      class="help-badge"
+                      tabindex="0"
+                      data-tooltip="Harmonik sesin frekansını seçin. Daha kalın bir ton için düşük Hz, daha parlak bir ton için yüksek Hz seçebilirsiniz."
+                    >
+                      ?
+                    </span>
+                  </span>
+                </div>
+
+                <div id="hz-selector-group" class="hz-grid tabular-nums" role="group" aria-label="Frekans seçimi">
+                  <button id="hz-174" type="button" class="pill-btn hz-btn" data-hz="174" data-tooltip="174 Hz: Çok derin ve kalın bas ton.">174 Hz</button>
+                  <button id="hz-285" type="button" class="pill-btn hz-btn" data-hz="285" data-tooltip="285 Hz: Sakin, sıcak ve gövdeli düşük ton.">285 Hz</button>
+                  <button id="hz-396" type="button" class="pill-btn hz-btn" data-hz="396" data-tooltip="396 Hz: Yumuşak ve dengeli orta-kalın ton.">396 Hz</button>
+                  <button id="hz-432" type="button" class="pill-btn hz-btn" data-hz="432" data-tooltip="432 Hz: Doğal akort, yumuşak ton.">432 Hz</button>
+                  <button id="hz-528" type="button" class="pill-btn hz-btn active" data-hz="528" data-tooltip="528 Hz (Varsayılan): Berrak orta harmonik ton.">528 Hz</button>
+                  <button id="hz-639" type="button" class="pill-btn hz-btn" data-hz="639" data-tooltip="639 Hz: Daha aydınlık ve hafif orta-ince ton.">639 Hz</button>
+                  <button id="hz-741" type="button" class="pill-btn hz-btn" data-hz="741" data-tooltip="741 Hz: Belirgin ve berrak yüksek ton.">741 Hz</button>
+                  <button id="hz-852" type="button" class="pill-btn hz-btn" data-hz="852" data-tooltip="852 Hz: En ince ve çan benzeri parlak ton.">852 Hz</button>
+                </div>
+
+                <div class="hz-custom-row">
+                  <label class="monitor-volume-label" for="hz-custom-slider">Özel Frekans</label>
+                  <input
+                    id="hz-custom-slider"
+                    type="range"
+                    class="studio-slider"
+                    min="0"
+                    max="1000"
+                    step="1"
+                    value="0"
+                    aria-label="Özel frekans kaydırıcısı"
+                    data-tooltip="100 Hz – 2000 Hz arasında istediğiniz frekansı seçin. Kaydırıcı alçak tonlarda daha hassastır."
+                  />
+                  <input
+                    id="hz-custom-input"
+                    type="number"
+                    class="hz-number-input tabular-nums"
+                    min="100"
+                    max="2000"
+                    step="1"
+                    value="528"
+                    aria-label="Frekans (Hz)"
+                    data-tooltip="Frekansı doğrudan Hz olarak yazın (100–2000)."
+                  />
+                  <span class="hz-unit">Hz</span>
+                </div>
+              </div>
+
+              <!-- Koşullu Ton Yüksekliği Seçimi (Tık & Tik-Tak için) -->
+              <div id="pitch-control-block" class="control-block hidden">
+                <div class="control-row-header">
+                  <span class="control-label">
+                    Tık / Tik-Tak Ton Yüksekliği
+                    <span
+                      class="help-badge"
+                      tabindex="0"
+                      data-tooltip="Tıklama veya ahşap tik-tak sesinin kalınlığını (pes/orta/tiz) tercihe göre ayarlayın."
+                    >
+                      ?
+                    </span>
+                  </span>
+                </div>
+
+                <div id="pitch-selector-group" class="pill-group" role="group" aria-label="Ton yüksekliği seçimi">
+                  <button id="pitch-low" type="button" class="pill-btn" data-pitch="low" data-tooltip="Pes (Kalın): Yumuşak, tok ve düşük perdeli vuruş.">Pes (Kalın)</button>
+                  <button id="pitch-mid" type="button" class="pill-btn active" data-pitch="mid" data-tooltip="Orta: Dengeli ve doğal vuruş tonu.">Orta</button>
+                  <button id="pitch-high" type="button" class="pill-btn" data-pitch="high" data-tooltip="Tiz (İnce): Daha keskin ve belirgin vuruş.">Tiz (İnce)</button>
+                </div>
+              </div>
+
+              <!-- Yönetici Yerel Ses Ön İzleme (Görüşme Yankı Korumalı) -->
+              <div class="monitor-divider">
+                <div class="switch-row">
+                  <div class="switch-info">
+                    <span class="switch-title">
+                      Önizleme Sesi
+                      <span
+                        class="help-badge"
+                        tabindex="0"
+                        data-tooltip="Zoom/Meet görüşmelerinde mikrofonunuzdan karşı tarafa yankı gitmemesi için yerel ses varsayılan olarak kapalıdır. Yalnızca kulaklık takılıyken veya sesi kontrol etmek için açmanız önerilir."
+                      >
+                        ?
+                      </span>
+                    </span>
+                    <span class="switch-caption">
+                      Zoom/Meet yankısını önlemek için varsayılan olarak kapalıdır
+                    </span>
+                  </div>
+
+                  <button
+                    id="host-audio-toggle"
+                    type="button"
+                    class="toggle-btn"
+                    role="switch"
+                    aria-checked="false"
+                    aria-pressed="false"
+                    data-tooltip="Yönetici bilgisayarındaki ses ön izlemesini açar veya kapatır. Katılımcının duyduğu sesi etkilemez."
+                  >
+                    <span class="toggle-knob"></span>
+                  </button>
+                </div>
+
+                <div id="host-volume-row" class="monitor-volume-row disabled">
+                  <label class="monitor-volume-label" for="host-volume-slider">Ön İzleme Sesi</label>
+                  <input
+                    id="host-volume-slider"
+                    type="range"
+                    class="studio-slider"
+                    min="0"
+                    max="1"
+                    step="0.02"
+                    value="0.5"
+                    data-tooltip="Sadece sizin bilgisayarınızdaki ön izleme sesinin düzeyini ayarlar."
+                  />
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+
+      <footer class="clinical-disclaimer">
+        Bu sayfa kişisel ve açık kaynaklı bir görsel-işitsel senkronizasyon projesidir. Tıbbi cihaz değildir; tıbbi tanı, tedavi veya tek başına denetimsiz kullanım amacı taşımaz ve "olduğu gibi" sunulur. Hiçbir kişisel veri, ses veya oturum kaydı tutulmaz.
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       KATILIMCI TAM EKRAN GÖRÜNÜMÜ (#patient-view)
+       ========================================== -->
+  <div id="patient-view" class="patient-view hidden">
+    <canvas id="patient-canvas"></canvas>
+
+    <!-- Karşılama ve Kulaklık Testi Kartı -->
+    <div id="patient-welcome-card" class="patient-overlay">
+      <div class="patient-modal-card">
+        <h2>Oturuma Hoş Geldiniz</h2>
+        <p>
+          Rahat bir pozisyon alın ve lütfen kulaklığınızı takın. Başlamadan önce sesin sol ve sağ kulaklığınıza doğru geldiğini test edebilirsiniz.
+        </p>
+
+        <div class="headphone-check-row">
+          <button id="patient-test-left-btn" type="button" class="btn">
+            ◄ Sol Kulaklık
+          </button>
+          <button id="patient-test-right-btn" type="button" class="btn">
+            Sağ Kulaklık ►
+          </button>
+        </div>
+
+        <button id="patient-join-btn" type="button" class="btn btn-primary btn-join-session">
+          Oturuma Katıl ve Sesi Etkinleştir
+        </button>
+
+        <span id="patient-welcome-status" class="patient-conn-note">
+          Yönetici oturumuna bağlanılıyor...
+        </span>
+      </div>
+    </div>
+
+    <!-- Tek Kişilik Oturum Kilitlendi Kartı -->
+    <div id="patient-locked-card" class="patient-overlay hidden">
+      <div class="patient-modal-card">
+        <h2>Oturum Dolu</h2>
+        <p>
+          Bu özel oturum bağlantısı şu anda başka bir katılımcı tarafından kullanılmaktadır. Gizlilik nedeniyle aynı bağlantıya aynı anda yalnızca bir kişi katılabilir.
+        </p>
+        <p class="patient-conn-note">
+          Lütfen oturum yöneticisinden sizin için yeni bir bağlantı paylaşmasını isteyin.
+        </p>
+      </div>
+    </div>
+
+    <!-- Oturum Sonlandı Kartı -->
+    <div id="patient-ended-card" class="patient-overlay hidden">
+      <div class="patient-modal-card">
+        <h2>Oturum Sonlandırıldı</h2>
+        <p>
+          Oturum yöneticisi bu bağlantıyı kapattı. Devam etmek için paylaşılan yeni bağlantıyı açabilirsiniz.
+        </p>
+      </div>
+    </div>
+
+    <!-- Katılımcı Alt Kontrol Çubuğu (Akış çalışırken otomatik gizlenir; Durdur butonu YOKTUR) -->
+    <div id="patient-controls" class="patient-controls-bar hidden" aria-label="Katılımcı ses ve ekran kontrolleri">
+      <div class="patient-dot-wrap">
+        <span id="patient-conn-dot" class="status-dot" aria-hidden="true"></span>
+        <span id="patient-conn-text">Bağlanıyor</span>
+      </div>
+
+      <div class="bar-divider" aria-hidden="true"></div>
+
+      <div class="patient-vol-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <input
+          id="patient-volume-slider"
+          type="range"
+          class="studio-slider"
+          min="0"
+          max="1"
+          step="0.02"
+          value="0.7"
+          aria-label="Ses Seviyesi"
+        />
+      </div>
+
+      <button id="patient-bar-test-btn" type="button" class="btn btn-bar-compact">
+        Sol / Sağ Test
+      </button>
+
+      <button id="patient-fullscreen-btn" type="button" class="btn btn-bar-compact">
+        Tam Ekran
+      </button>
+    </div>
+  </div>
+
+  <!-- Özel Anlık Açıklama Balonu -->
+  <div id="custom-tooltip" class="custom-tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <script>
+    // PeerJS yükleyici: klasör yapısı bozulsa bile (dosyalar düz yüklenmişse) çalışır.
+    // Sırayla dener: ./vendor/peerjs.min.js -> ./peerjs.min.js -> CDN
+    (function () {
+      var peerSources = [
+        './vendor/peerjs.min.js',
+        './peerjs.min.js',
+        'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+      ];
+      var V = '?v=20261215j';
+      var appScripts = ['./audio.js' + V, './sync.js' + V, './app.js' + V];
+      if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      }
+
+      function loadScript(src, ok, fail) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.async = false;
+        s.onload = ok;
+        s.onerror = function () { s.remove(); fail(); };
+        document.body.appendChild(s);
+      }
+
+      function loadApp(i) {
+        if (i >= appScripts.length) return;
+        loadScript(appScripts[i], function () { loadApp(i + 1); }, function () {
+          console.error('Dosya yüklenemedi: ' + appScripts[i]);
+        });
+      }
+
+      function tryPeer(i) {
+        if (i >= peerSources.length) {
+          console.error('PeerJS yüklenemedi; uzak bağlantı çalışmayacak.');
+          loadApp(0);
+          return;
+        }
+        loadScript(peerSources[i], function () { loadApp(0); }, function () { tryPeer(i + 1); });
+      }
+
+      tryPeer(0);
+    })();
+  </script>
+</body>
+</html>
